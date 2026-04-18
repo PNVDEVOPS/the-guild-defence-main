@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(sleep 2:*)",
+      "Bash(node:*)",
+      "Read(//c/Users/gugom/Downloads/**)",
+      "mcp__Claude_Preview__preview_start"
+    ]
+  }
+}
