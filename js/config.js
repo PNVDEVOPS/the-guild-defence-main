@@ -100,7 +100,7 @@ const CONFIG = {
         grassColor: 0x228b22
     },
 
-    CASTLE: { x: 100, y: 270, maxHp: 100, size: 80 },
+    CASTLE: { x: 60, y: 280, maxHp: 100, size: 88 },
 
     // ==============================================
     // АРЕНА: СПАВН ВРАГОВ ТЕЛЕПОРТОМ
@@ -237,141 +237,175 @@ const CONFIG = {
     // ВРАГИ (MEGA_BOSS НЕРФНУТ)
     // ==============================================
     ENEMIES: {
+        // ═══════════ TRASH TIER (1 shot, 70% волны) ═══════════
+        IMP: {
+            name: 'Бес', hp: 12, speed: 30, reward: 3, damage: 3,
+            size: 24, color: 0xff6688, moveType: 'straight', icon: '😈',
+            tier: 'trash'
+        },
         GOBLIN: {
-            name: 'Гоблин', hp: 35, speed: 30, reward: 5, damage: 8,
-            size: 48, color: 0x00ff00, moveType: 'straight', icon: '👹'
+            name: 'Гоблин', hp: 20, speed: 25, reward: 4, damage: 4,
+            size: 28, color: 0x00ff00, moveType: 'straight', icon: '👹',
+            tier: 'trash'
+        },
+        SKELETON: {
+            name: 'Скелет', hp: 22, speed: 28, reward: 5, damage: 5,
+            size: 30, color: 0xcccccc, moveType: 'straight', icon: '💀',
+            tier: 'trash'
         },
         GOBLIN_ELITE: {
             name: 'Элитный Гоблин', hp: 110, speed: 75, reward: 10, damage: 12,
             size: 55, color: 0x00dd00, moveType: 'straight', icon: '👹',
-            isElite: true, projectileCount: 1
-        },
-        ORC: {
-            name: 'Орк', hp: 80, speed: 25, reward: 10, damage: 15,
-            size: 60, color: 0x00aa00, moveType: 'straight', icon: '🧌'
-        },
-        ORC_ELITE: {
-            name: 'Элитный Орк', hp: 165, speed: 55, reward: 15, damage: 22,
-            size: 68, color: 0x009900, moveType: 'straight', icon: '🧌',
-            isElite: true, projectileCount: 2
-        },
-        TROLL: {
-            name: 'Тролль', hp: 180, speed: 22, reward: 8, damage: 35,
-            size: 80, color: 0x006600, moveType: 'straight', icon: '👺',
-            splitsInto: 'TROLL_MEDIUM', splitCount: 2
-        },
-        TROLL_MEDIUM: {
-            name: 'Тролль-обломок', hp: 70, speed: 28, reward: 3, damage: 18,
-            size: 58, color: 0x007700, moveType: 'straight', icon: '👺',
-            splitsInto: 'TROLL_SMALL', splitCount: 2
-        },
-        TROLL_SMALL: {
-            name: 'Тролль-осколок', hp: 30, speed: 38, reward: 1, damage: 8,
-            size: 40, color: 0x008800, moveType: 'straight', icon: '👺'
-        },
-        TROLL_ELITE: {
-            name: 'Элитный Тролль', hp: 260, speed: 32, reward: 30, damage: 38,
-            size: 90, color: 0x005500, moveType: 'straight', icon: '👺',
-            isElite: true, projectileCount: 2, splitsInto: 'TROLL_MEDIUM', splitCount: 2
-        },
-        ZIGZAG: {
-            name: 'Уклонист', hp: 45, speed: 35, reward: 10, damage: 10,
-            size: 45, color: 0xff00ff, moveType: 'zigzag',
-            zigzagAmplitude: 50, zigzagFrequency: 1.5, icon: '🦇'
-        },
-        ZIGZAG_ELITE: {
-            name: 'Элитный Уклонист', hp: 70, speed: 75, reward: 30, damage: 14,
-            size: 52, color: 0xdd00dd, moveType: 'zigzag',
-            zigzagAmplitude: 80, zigzagFrequency: 3.0, icon: '🦇',
-            isElite: true, projectileCount: 1
-        },
-        DASHER: {
-            name: 'Рывок', hp: 50, speed: 35, reward: 12, damage: 12,
-            size: 48, color: 0xffaa00, moveType: 'dash',
-            dashSpeed: 250, dashInterval: 2000, icon: '💨'
-        },
-        DASHER_ELITE: {
-            name: 'Элитный Рывок', hp: 90, speed: 55, reward: 35, damage: 14,
-            size: 56, color: 0xff8800, moveType: 'dash',
-            dashSpeed: 300, dashInterval: 1800, icon: '💨',
-            isElite: true, projectileCount: 2
-        },
-        SHOOTER: {
-            name: 'Стрелок', hp: 55, speed: 35, reward: 12, damage: 7,
-            size: 52, color: 0xff4444, moveType: 'straight',
-            canShoot: true, shootDamage: 8, shootRate: 1800, shootRange: 400, icon: '🏹'
-        },
-        SHOOTER_ELITE: {
-            name: 'Элитный Стрелок', hp: 120, speed: 40, reward: 35, damage: 10,
-            size: 58, color: 0xdd2222, moveType: 'straight',
-            canShoot: true, shootDamage: 9, shootRate: 1400, shootRange: 500, icon: '🏹',
-            isElite: true, projectileCount: 2
-        },
-        HEALER: {
-            name: 'Шаман', hp: 55, speed: 22, reward: 13, damage: 5,
-            size: 52, color: 0x00ff88, moveType: 'straight',
-            canHeal: true, healAmount: 15, healRate: 2500, healRange: 150, icon: '💀'
-        },
-        HEALER_ELITE: {
-            name: 'Элитный Шаман', hp: 105, speed: 26, reward: 40, damage: 8,
-            size: 58, color: 0x00dd66, moveType: 'straight',
-            canHeal: true, healAmount: 25, healRate: 2200, healRange: 180, icon: '💀',
-            isElite: true, projectileCount: 1
-        },
-        // === НОВЫЕ ВРАГИ ===
-        SKELETON: {
-            name: 'Скелет', hp: 25, speed: 55, reward: 8, damage: 6,
-            size: 44, color: 0xcccccc, moveType: 'straight', icon: '💀'
+            isElite: true, projectileCount: 1, tier: 'elite'
         },
         SKELETON_ELITE: {
-            name: 'Элитный Скелет', hp: 70, speed: 90, reward: 18, damage: 14,
-            size: 50, color: 0xaaaaaa, moveType: 'straight', icon: '💀',
-            isElite: true, projectileCount: 2
+            name: 'Элитный Скелет', hp: 100, speed: 80, reward: 14, damage: 10,
+            size: 44, color: 0xaaaaaa, moveType: 'straight', icon: '💀',
+            isElite: true, projectileCount: 2, tier: 'elite'
+        },
+
+        // ═══════════ MEDIUM TIER (2-3 shots, 20%) ═══════════
+        ZIGZAG: {
+            name: 'Уклонист', hp: 55, speed: 24, reward: 8, damage: 9,
+            size: 32, color: 0xff00ff, moveType: 'zigzag',
+            zigzagAmplitude: 50, zigzagFrequency: 1.5, icon: '🦇',
+            tier: 'medium'
+        },
+        ZIGZAG_ELITE: {
+            name: 'Элитный Уклонист', hp: 140, speed: 70, reward: 26, damage: 14,
+            size: 50, color: 0xdd00dd, moveType: 'zigzag',
+            zigzagAmplitude: 80, zigzagFrequency: 3.0, icon: '🦇',
+            isElite: true, projectileCount: 1, tier: 'elite'
+        },
+        DASHER: {
+            name: 'Рывок', hp: 60, speed: 22, reward: 10, damage: 11,
+            size: 34, color: 0xffaa00, moveType: 'dash',
+            dashSpeed: 200, dashInterval: 2400, icon: '💨',
+            tier: 'medium'
+        },
+        DASHER_ELITE: {
+            name: 'Элитный Рывок', hp: 160, speed: 55, reward: 30, damage: 14,
+            size: 54, color: 0xff8800, moveType: 'dash',
+            dashSpeed: 300, dashInterval: 1800, icon: '💨',
+            isElite: true, projectileCount: 2, tier: 'elite'
+        },
+        SHOOTER: {
+            name: 'Стрелок', hp: 70, speed: 20, reward: 11, damage: 7,
+            size: 36, color: 0xff4444, moveType: 'straight',
+            canShoot: true, shootDamage: 8, shootRate: 1800, shootRange: 400, icon: '🏹',
+            tier: 'medium'
+        },
+        SHOOTER_ELITE: {
+            name: 'Элитный Стрелок', hp: 180, speed: 40, reward: 32, damage: 10,
+            size: 56, color: 0xdd2222, moveType: 'straight',
+            canShoot: true, shootDamage: 9, shootRate: 1400, shootRange: 500, icon: '🏹',
+            isElite: true, projectileCount: 2, tier: 'elite'
+        },
+
+        // ═══════════ ELITE TIER (5-8 shots, 8%) ═══════════
+        ORC: {
+            name: 'Орк', hp: 180, speed: 14, reward: 18, damage: 14,
+            size: 46, color: 0x00aa00, moveType: 'straight', icon: '🧌',
+            tier: 'elite'
+        },
+        ORC_ELITE: {
+            name: 'Элитный Орк', hp: 300, speed: 50, reward: 35, damage: 22,
+            size: 68, color: 0x009900, moveType: 'straight', icon: '🧌',
+            isElite: true, projectileCount: 2, tier: 'elite'
+        },
+        HEALER: {
+            name: 'Шаман', hp: 120, speed: 14, reward: 15, damage: 5,
+            size: 38, color: 0x00ff88, moveType: 'straight',
+            canHeal: true, healAmount: 15, healRate: 2500, healRange: 150, icon: '🧿',
+            tier: 'elite'
+        },
+        HEALER_ELITE: {
+            name: 'Элитный Шаман', hp: 220, speed: 26, reward: 40, damage: 8,
+            size: 58, color: 0x00dd66, moveType: 'straight',
+            canHeal: true, healAmount: 25, healRate: 2200, healRange: 180, icon: '🧿',
+            isElite: true, projectileCount: 1, tier: 'elite'
         },
         GOLEM: {
-            name: 'Голем', hp: 190, speed: 18, reward: 20, damage: 40,
-            size: 75, color: 0x888866, moveType: 'straight', icon: '🪨',
-            immuneToSlow: true, immuneToFreeze: true
+            name: 'Голем', hp: 260, speed: 16, reward: 22, damage: 30,
+            size: 70, color: 0x888866, moveType: 'straight', icon: '🪨',
+            immuneToSlow: true, immuneToFreeze: true,
+            tier: 'elite'
         },
         GOLEM_ELITE: {
-            name: 'Элитный Голем', hp: 280, speed: 20, reward: 45, damage: 42,
+            name: 'Элитный Голем', hp: 420, speed: 20, reward: 50, damage: 38,
             size: 85, color: 0x666644, moveType: 'straight', icon: '🪨',
-            isElite: true, projectileCount: 1, immuneToSlow: true, immuneToFreeze: true
+            isElite: true, projectileCount: 1, immuneToSlow: true, immuneToFreeze: true,
+            tier: 'elite'
         },
         NECROMANCER: {
-            name: 'Некромант', hp: 70, speed: 18, reward: 25, damage: 5,
-            size: 52, color: 0x6600aa, moveType: 'straight', icon: '🧙',
-            canResurrect: true, resurrectRate: 5000, resurrectRange: 200, resurrectCount: 1
+            name: 'Некромант', hp: 150, speed: 18, reward: 26, damage: 5,
+            size: 50, color: 0x6600aa, moveType: 'straight', icon: '🧙',
+            canResurrect: true, resurrectRate: 5000, resurrectRange: 200, resurrectCount: 1,
+            tier: 'elite'
         },
         NECROMANCER_ELITE: {
-            name: 'Элитный Некромант', hp: 130, speed: 20, reward: 35, damage: 8,
+            name: 'Элитный Некромант', hp: 260, speed: 20, reward: 40, damage: 8,
             size: 58, color: 0x5500aa, moveType: 'straight', icon: '🧙',
             isElite: true, projectileCount: 1,
-            canResurrect: true, resurrectRate: 4000, resurrectRange: 220, resurrectCount: 1
+            canResurrect: true, resurrectRate: 4000, resurrectRange: 220, resurrectCount: 1,
+            tier: 'elite'
         },
         ASSASSIN: {
-            name: 'Ассасин', hp: 40, speed: 45, reward: 15, damage: 20,
-            size: 46, color: 0x333366, moveType: 'assassin', icon: '🗡️',
-            stealthAtPercent: 0.6, revealAtPercent: 0.2, burstSpeedMult: 3
+            name: 'Ассасин', hp: 90, speed: 38, reward: 16, damage: 18,
+            size: 42, color: 0x333366, moveType: 'assassin', icon: '🗡️',
+            stealthAtPercent: 0.6, revealAtPercent: 0.2, burstSpeedMult: 3,
+            tier: 'elite'
         },
         ASSASSIN_ELITE: {
-            name: 'Элитный Ассасин', hp: 80, speed: 56, reward: 28, damage: 22,
+            name: 'Элитный Ассасин', hp: 200, speed: 56, reward: 36, damage: 22,
             size: 52, color: 0x222255, moveType: 'assassin', icon: '🗡️',
             isElite: true, projectileCount: 1,
-            stealthAtPercent: 0.65, revealAtPercent: 0.2, burstSpeedMult: 3.5
+            stealthAtPercent: 0.65, revealAtPercent: 0.2, burstSpeedMult: 3.5,
+            tier: 'elite'
         },
         DRAGON_RIDER: {
-            name: 'Наездник', hp: 120, speed: 30, reward: 25, damage: 10,
+            name: 'Наездник', hp: 200, speed: 30, reward: 28, damage: 10,
             size: 60, color: 0xcc4400, moveType: 'boss_fly', icon: '🐉',
             canShoot: true, shootDamage: 10, shootRate: 2500, shootRange: 600,
             flyZoneMinX: 300, flyZoneMaxX: 900,
             flyZoneMinY: 80, flyZoneMaxY: 420,
-            flyChangeInterval: 1200
+            flyChangeInterval: 1200,
+            tier: 'elite'
+        },
+
+        // ═══════════ HEAVY TIER (10-15 shots, 2% / spike) ═══════════
+        TROLL: {
+            name: 'Тролль', hp: 450, speed: 12, reward: 30, damage: 28,
+            size: 62, color: 0x006600, moveType: 'straight', icon: '👺',
+            splitsInto: 'TROLL_MEDIUM', splitCount: 2,
+            tier: 'heavy'
+        },
+        TROLL_MEDIUM: {
+            name: 'Тролль-обломок', hp: 120, speed: 22, reward: 6, damage: 14,
+            size: 52, color: 0x007700, moveType: 'straight', icon: '👺',
+            splitsInto: 'TROLL_SMALL', splitCount: 2,
+            tier: 'medium'
+        },
+        TROLL_SMALL: {
+            name: 'Тролль-осколок', hp: 45, speed: 30, reward: 2, damage: 7,
+            size: 36, color: 0x008800, moveType: 'straight', icon: '👺',
+            tier: 'trash'
+        },
+        TROLL_ELITE: {
+            name: 'Элитный Тролль', hp: 620, speed: 28, reward: 55, damage: 38,
+            size: 90, color: 0x005500, moveType: 'straight', icon: '👺',
+            isElite: true, projectileCount: 2, splitsInto: 'TROLL_MEDIUM', splitCount: 2,
+            tier: 'heavy'
+        },
+        BRUTE: {
+            name: 'Бугай', hp: 600, speed: 10, reward: 35, damage: 30,
+            size: 70, color: 0x775533, moveType: 'straight', icon: '🪓',
+            tier: 'heavy'
         },
         BOSS: {
             name: 'Дракон', hp: 800, speed: 28, reward: 200, damage: 12,
             size: 120, color: 0xff0000, moveType: 'boss_fly',
-            isBoss: true, canShoot: true, shootDamage: 10, shootRate: 3000,
+            isBoss: true, tier: 'boss', canShoot: true, shootDamage: 10, shootRate: 3000,
             flyZoneMinX: 200, flyZoneMaxX: 920,
             flyZoneMinY: 70, flyZoneMaxY: 430,
             flyChangeInterval: 1000,
@@ -382,7 +416,7 @@ const CONFIG = {
             name: 'Древний Дракон',
             hp: 2500, speed: 35, reward: 500, damage: 22,
             size: 160, color: 0x660000, moveType: 'boss_fly',
-            isBoss: true, canShoot: true,
+            isBoss: true, tier: 'boss', canShoot: true,
             shootDamage: 14, shootRate: 2500,
             flyZoneMinX: 150, flyZoneMaxX: 930,
             flyZoneMinY: 60, flyZoneMaxY: 440,
@@ -395,18 +429,49 @@ const CONFIG = {
             name: 'Мега Голем',
             hp: 3000, speed: 15, reward: 600, damage: 40,
             size: 140, color: 0x554422, moveType: 'straight',
-            isBoss: true, immuneToSlow: true, immuneToFreeze: true,
+            isBoss: true, tier: 'boss', immuneToSlow: true, immuneToFreeze: true,
             groundPound: true, groundPoundDamage: 25, groundPoundInterval: 5000, groundPoundRadius: 180,
             icon: '🏔️'
         }
     },
 
     WAVE_CONFIG: {
-        baseEnemyCount: 9, enemiesPerWave: 4,
-        spawnDelayBase: 1500, spawnDelayMin: 300, spawnDelayReduction: 35,
-        hpMultiplier: 0.09, damageMultiplier: 0.038, speedMultiplier: 0.013,
+        // Количество врагов
+        baseEnemyCount: 10,
+        enemyGrowthRate: 1.14,          // экспоненциальный рост: N(w) = base * rate^w
+        maxEnemiesPerWave: 120,         // потолок, чтобы не убить перф
+        enemiesPerWave: 4,              // legacy (используется редко)
+
+        // Спавн
+        spawnDelayBase: 1500,
+        spawnDelayMin: 150,             // раньше 400 — теперь враги прут плотнее
+        spawnDelayDecay: 0.93,          // экспо-уменьшение задержки
+        spawnDelayReduction: 30,        // legacy
+
+        // Сложность (замедленный рост HP — игрок чувствует, как становится сильнее)
+        hpMultiplier: 0.08,
+        damageMultiplier: 0.035,
+        speedMultiplier: 0.009,
+
+        // Боссы
         bossHpMultiplier: 1.5, bossDamageMultiplier: 1.05,
-        eliteStartWave: 12, eliteChanceBase: 0.05, eliteChancePerWave: 0.004
+
+        // Элиты (раньше, чаще)
+        eliteStartWave: 8,              // было 12
+        eliteChanceBase: 0.08, eliteChancePerWave: 0.006,
+
+        // ═══════════ СПАЙКИ (моменты паники каждые 5 волн) ═══════════
+        spikeWaveInterval: 5,
+        spikeHeavyCount: 2,             // доп. HEAVY врагов на spike-волне
+        spikeHpMult: 1.35,              // +35% HP на всей волне
+
+        // ═══════════ TIER PYRAMID (состав обычной волны) ═══════════
+        tierRatios: {
+            trash:  0.70,               // 70% мусорные — умирают в 1 выстрел
+            medium: 0.20,
+            elite:  0.08,
+            heavy:  0.02,
+        },
     },
 
     // ==============================================
@@ -435,6 +500,29 @@ const CONFIG = {
         xpToFirstLevel: 60,
         xpPerLevelIncrease: 35,
         perksPerPick: 3,
+    },
+
+    // ==============================================
+    // XP ORBS (магнитный дроп опыта)
+    // ==============================================
+    XP_ORBS: {
+        enabled: true,
+        magnetRadius: 70,       // на таком расстоянии орб начинает лететь к замку
+        pickupRadius: 28,       // на таком — забирается
+        baseSpeed: 40,          // начальная скорость дрейфа (px/s)
+        maxSpeed: 480,          // максимум при магните
+        accel: 1400,            // ускорение к цели
+        lifetime: 12000,        // макс. время жизни (до авто-сбора)
+        values: {               // XP в зависимости от тира врага
+            trash: 1, medium: 3, elite: 10, heavy: 15, boss: 50
+        },
+        colors: {
+            trash:  0x44ddff,
+            medium: 0x44ff88,
+            elite:  0xaa66ff,
+            heavy:  0xffaa44,
+            boss:   0xff4466,
+        }
     },
 
     // Rarity weights: COMMON=10, RARE=5, EPIC=2, LEGENDARY=1
@@ -509,6 +597,86 @@ const CONFIG = {
         FIRE:     { burnTicksPerStack: 1, burnDamagePerStack: 0.10 },
         ICE:      { slowPercentPerStack: 0.10, slowDurationPerStack: 500 },
         MULTI:    { extraProjectilesPerStack: 1 }
+    },
+
+    // ==============================================
+    // ЭВОЛЮЦИИ — синергии оружия + перков + артефактов
+    // Триггерятся автоматически после набора условий.
+    // `requires`: массив условий, проверяется функцией в _checkEvolutions.
+    //   { weapon: 'X' }       — активное оружие == X
+    //   { stat: 'Y', min: N } — стат/счётчик >= N (см. _getEvoStat)
+    //   { artifact: 'Z' }     — артефакт экипирован (опционально — бонус)
+    // ==============================================
+    EVOLUTIONS: {
+        STORMBRINGER: {
+            name: 'STORMBRINGER',
+            title: '⚡ STORMBRINGER',
+            desc: 'Арбалет разрывает реальность: веер из 7 стрел пробивает всё',
+            color: 0xaa66ff,
+            bannerColor: '#cc88ff',
+            requires: [
+                { weapon: 'CROSSBOW' },
+                { stat: 'multishot', min: 5 },   // ammoMulti + crossbowBarrage
+            ],
+            artifactBonus: 'VOID_SHARD',         // если экипирован — ДОП бонус
+            apply: {
+                damageMult: 2.0,
+                extraProjectiles: 3,
+                infinitePierce: true,
+                projectileColor: 0xaa66ff,
+            },
+            applyArtifactBonus: {
+                extraProjectiles: 2,     // +2 ещё сверху
+                critChance: 15,          // +15% крит
+            }
+        },
+        METEOR_RAIN: {
+            name: 'METEOR_RAIN',
+            title: '☄️ METEOR RAIN',
+            desc: 'Каждый выстрел пушки — метеорит с ожогами',
+            color: 0xff6600,
+            bannerColor: '#ff8844',
+            requires: [
+                { weapon: 'CANNON' },
+                { stat: 'cannonUpgrades', min: 3 }, // splashRadius + cannonPush стаки
+                { stat: 'ammoFire', min: 2 },
+            ],
+            artifactBonus: 'FIRE_AMULET',
+            apply: {
+                damageMult: 1.8,
+                splashRadiusMult: 1.6,
+                burnOnHit: true,
+                projectileColor: 0xff4400,
+            },
+            applyArtifactBonus: {
+                damageMult: 1.3,          // итого ×2.34
+                splashRadiusMult: 1.2,    // итого ×1.92
+            }
+        },
+        TESLA_COIL: {
+            name: 'TESLA_COIL',
+            title: '⚡ TESLA COIL',
+            desc: 'Плазма создаёт молниевую ауру вокруг каждого выстрела',
+            color: 0x44ddff,
+            bannerColor: '#66ddff',
+            requires: [
+                { weapon: 'PLASMA' },
+                { stat: 'electricChain', min: 3 },
+                { stat: 'ammoElectric', min: 2 },
+            ],
+            artifactBonus: 'THUNDER_ORB',
+            apply: {
+                damageMult: 1.5,
+                extraChainTargets: 4,
+                chainDamageMult: 2.0,
+                bouncesBonus: 3,
+                projectileColor: 0x44ddff,
+            },
+            applyArtifactBonus: {
+                extraChainTargets: 2,
+                damageMult: 1.2,
+            }
+        }
     },
 
     // ==============================================
@@ -618,14 +786,15 @@ const CONFIG = {
             name: 'Дикий Лес', icon: '🌲', endless: true,
             desc: 'Гоблины, орки, первые монстры',
             enemyUnlocks: {
-                1:  ['GOBLIN'],
-                4:  ['ORC'],
-                7:  ['ZIGZAG'],
-                10: ['TROLL', 'SHOOTER'],
-                14: ['DASHER'],
-                18: ['HEALER'],
+                1:  ['IMP', 'GOBLIN'],          // trash: толпа с первой волны
+                3:  ['ZIGZAG'],                  // medium: подлётный манёвр
+                5:  ['SHOOTER', 'DASHER'],       // medium: больше разнообразия
+                7:  ['ORC'],                     // elite: первая жирная цель
+                10: ['TROLL'],                   // heavy: мини-босс на boss-волне
+                14: ['HEALER'],                  // elite: поддержка
+                18: ['BRUTE'],                   // heavy: поздний тяж
             },
-            enemyWeights: { GOBLIN:10, ORC:8, ZIGZAG:6, TROLL:5, SHOOTER:5, DASHER:4, HEALER:3 },
+            enemyWeights: { IMP:12, GOBLIN:10, ZIGZAG:6, SHOOTER:5, DASHER:5, ORC:6, TROLL:4, HEALER:3, BRUTE:3 },
             bossPool: ['BOSS'],
             megaBossPool: ['MEGA_BOSS'],
             bossInterval: 10, megaBossInterval: 30,
@@ -634,14 +803,15 @@ const CONFIG = {
             name: 'Подземелья Смерти', icon: '💀', endless: true,
             desc: 'Нежить, големы и тени',
             enemyUnlocks: {
-                1:  ['SKELETON'],
-                3:  ['GOLEM'],
-                6:  ['ZIGZAG', 'DASHER'],
-                10: ['HEALER', 'ASSASSIN'],
-                14: ['NECROMANCER'],
-                18: ['DRAGON_RIDER'],
+                1:  ['SKELETON', 'IMP'],         // trash
+                3:  ['ZIGZAG', 'DASHER'],        // medium
+                6:  ['GOLEM'],                   // elite
+                9:  ['ASSASSIN'],                // elite
+                12: ['HEALER'],                  // elite
+                15: ['NECROMANCER'],             // elite
+                18: ['DRAGON_RIDER', 'BRUTE'],   // elite + heavy
             },
-            enemyWeights: { SKELETON:10, GOLEM:6, ZIGZAG:7, DASHER:7, HEALER:4, ASSASSIN:5, NECROMANCER:4, DRAGON_RIDER:3 },
+            enemyWeights: { SKELETON:12, IMP:10, ZIGZAG:7, DASHER:7, GOLEM:5, ASSASSIN:5, HEALER:4, NECROMANCER:4, DRAGON_RIDER:3, BRUTE:3 },
             bossPool: ['BOSS','MEGA_GOLEM'],
             megaBossPool: ['MEGA_BOSS','MEGA_GOLEM'],
             bossInterval: 8, megaBossInterval: 25,
@@ -650,13 +820,14 @@ const CONFIG = {
             name: 'Врата Хаоса', icon: '🌋', endless: true,
             desc: 'Все враги. Хаос. Удачи.',
             enemyUnlocks: {
-                1:  ['GOBLIN', 'SKELETON'],
-                3:  ['ORC', 'GOLEM'],
-                5:  ['ZIGZAG', 'ASSASSIN'],
-                8:  ['TROLL', 'DASHER', 'SHOOTER'],
+                1:  ['IMP', 'GOBLIN', 'SKELETON'],
+                3:  ['ZIGZAG', 'DASHER'],
+                5:  ['SHOOTER', 'ASSASSIN'],
+                7:  ['ORC', 'GOLEM'],
+                10: ['TROLL', 'BRUTE'],
                 12: ['HEALER', 'NECROMANCER', 'DRAGON_RIDER'],
             },
-            enemyWeights: { GOBLIN:8, SKELETON:8, ORC:7, GOLEM:5, ZIGZAG:6, ASSASSIN:5, TROLL:5, DASHER:6, SHOOTER:5, HEALER:4, NECROMANCER:4, DRAGON_RIDER:3 },
+            enemyWeights: { IMP:8, GOBLIN:8, SKELETON:8, ZIGZAG:6, DASHER:6, SHOOTER:5, ASSASSIN:5, ORC:5, GOLEM:5, TROLL:4, BRUTE:4, HEALER:4, NECROMANCER:4, DRAGON_RIDER:3 },
             bossPool: ['BOSS','MEGA_GOLEM','MEGA_BOSS'],
             megaBossPool: ['MEGA_BOSS','MEGA_GOLEM'],
             bossInterval: 7, megaBossInterval: 20,

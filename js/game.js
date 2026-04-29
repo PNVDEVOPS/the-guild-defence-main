@@ -105,7 +105,7 @@ function startGame() {
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, zoom: 2 },
         physics: { default: 'arcade', arcade: { debug: false } },
         scene: [MenuScene, GameScene],
-        render: { antialias: true, pixelArt: false },
+        render: { antialias: true, pixelArt: false, roundPixels: true, antialiasGL: true },
         input: { activePointers: 2 }
     };
 

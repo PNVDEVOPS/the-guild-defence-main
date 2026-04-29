@@ -445,6 +445,18 @@ class Enemy {
     }
 
     showDamageText(damage, isCrit) {
+        // Используем сочный VFX.damageNumber если доступен
+        if (this.scene.vfx && this.scene.vfx.damageNumber) {
+            var tier = 'normal';
+            if (damage >= 50) tier = 'big';
+            this.scene.vfx.damageNumber(this.x, this.y - 12, damage, !!isCrit, tier);
+            // Hit-stop на критах и боссах
+            if (isCrit || (this.config && this.config.isBoss)) {
+                this.scene.vfx.hitStop(isCrit ? 35 : 25);
+            }
+            return;
+        }
+        // Фолбек (старая версия)
         var color = isCrit?'#ffee44':'#ddccbb';
         var size = isCrit?'9px':'7px';
         var text = isCrit?'-'+Math.floor(damage)+'!':'-'+Math.floor(damage);
@@ -457,8 +469,24 @@ class Enemy {
         // Apply gold multiplier from artifacts
         var goldMult = this.scene.goldMult || 1;
         this.scene.addGold(Math.floor(this.reward * goldMult));
-        // XP gain for roguelike system
-        if (this.scene.gainXp) {
+        // XP gain — роняем магнитный орб (VS-style)
+        if (this.scene.spawnXpOrb) {
+            var tier = this.scene._tierOfEnemy ? this.scene._tierOfEnemy(this) : 'trash';
+            var orbCfg = CONFIG.XP_ORBS;
+            var xpVal = (orbCfg && orbCfg.values && orbCfg.values[tier]) || 1;
+            // Для боссов — несколько орбов веером
+            if (this.config.isBoss) {
+                var n = 5;
+                for (var oi = 0; oi < n; oi++) {
+                    var ang = (Math.PI * 2 / n) * oi;
+                    var ox = this.x + Math.cos(ang) * 12;
+                    var oy = this.y + Math.sin(ang) * 12;
+                    this.scene.spawnXpOrb(ox, oy, Math.floor(xpVal / n) || 10, tier);
+                }
+            } else {
+                this.scene.spawnXpOrb(this.x, this.y, xpVal, tier);
+            }
+        } else if (this.scene.gainXp) {
             var xpBase = Math.floor(Math.sqrt(this.reward) * 3);
             if (this.config.isBoss) xpBase = Math.floor(xpBase * 8);
             else if (this.config.isElite) xpBase = Math.floor(xpBase * 3);

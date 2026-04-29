@@ -108,7 +108,7 @@ class VFX {
             var p = scene.add.rectangle(x,y,sz,sz,color).setDepth(60);
             (function(pt,a,d){scene.tweens.add({targets:pt,x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,alpha:0,duration:300+Math.random()*200,onComplete:function(){pt.destroy();}});})(p,angle,dist);
         }
-        if (isBoss) { this.shake(0.012, 300); this.flash(0xff0000, 0.15, 200); }
+        if (isBoss) { this.shake(0.012, 300); this.flash(0xff0000, 0.15, 200); this.hitStop(120); }
     }
 
     hitSpark(x, y, color) {
@@ -134,6 +134,145 @@ class VFX {
             (function(p,an){scene.tweens.add({targets:p,x:x+Math.cos(an)*radius*0.7,y:y+Math.sin(an)*radius*0.7,alpha:0,duration:250,onComplete:function(){p.destroy();}});})(pt,a);
         }
         this.shake(0.006, 150);
+    }
+
+    // ─── ЮНЫЕ ЧИСЛА УРОНА (juicy damage numbers) ───
+    damageNumber(x, y, damage, isCrit, tier) {
+        // tier: 'normal' | 'big' | 'crit' | 'boss'
+        var scene = this.scene;
+        var txt, size, color, stroke;
+        if (isCrit) {
+            size = 13; color = '#ffdd22'; stroke = '#663300';
+            txt = Math.floor(damage) + '!';
+        } else if (tier === 'big') {
+            size = 11; color = '#ff8844'; stroke = '#331100';
+            txt = Math.floor(damage) + '';
+        } else {
+            size = 8; color = '#ffffff'; stroke = '#1a0e0a';
+            txt = Math.floor(damage) + '';
+        }
+        var ox = (Math.random() - 0.5) * 10;
+        var dt = scene.add.text(x + ox, y - 8, txt, {
+            fontSize: size + 'px', fontFamily: FONT, color: color,
+            stroke: stroke, strokeThickness: isCrit ? 3 : 2,
+            fontStyle: isCrit ? 'bold' : 'normal'
+        }).setOrigin(0.5).setDepth(68).setScale(isCrit ? 0.3 : 0.6);
+        // Pop-in
+        scene.tweens.add({
+            targets: dt, scale: isCrit ? 1.35 : 1.0, duration: 110,
+            ease: 'Back.easeOut'
+        });
+        // Float up + fade
+        scene.tweens.add({
+            targets: dt, y: dt.y - (isCrit ? 30 : 22),
+            alpha: 0, duration: isCrit ? 700 : 500, delay: 60,
+            onComplete: function(){ dt.destroy(); }
+        });
+    }
+
+    // ─── LAST STAND VIGNETTE (red pulsing edges while HP critical) ───
+    showLastStandVignette() {
+        if (this._lsVignette) return;
+        var W = CONFIG.GAME_WIDTH, H = CONFIG.GAME_HEIGHT;
+        var scene = this.scene;
+        // 4 полосы по краям (верх/низ/лево/право) — красный градиент
+        var g = scene.add.graphics().setDepth(499).setScrollFactor(0);
+        var thick = 60;
+        g.fillStyle(0xaa0000, 0.45);
+        g.fillRect(0, 0, W, thick);           // top
+        g.fillRect(0, H - thick, W, thick);   // bottom
+        g.fillRect(0, 0, thick, H);           // left
+        g.fillRect(W - thick, 0, thick, H);   // right
+        g.alpha = 0.0;
+        this._lsVignette = g;
+        // Пульсация
+        this._lsPulse = scene.tweens.add({
+            targets: g, alpha: { from: 0.35, to: 0.85 },
+            duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut'
+        });
+    }
+    hideLastStandVignette() {
+        if (!this._lsVignette) return;
+        var g = this._lsVignette, t = this._lsPulse;
+        if (t) t.stop();
+        this.scene.tweens.add({ targets: g, alpha: 0, duration: 300,
+            onComplete: function(){ g.destroy(); } });
+        this._lsVignette = null; this._lsPulse = null;
+    }
+
+    // ─── PHOENIX MOMENT (soulbound lethal absorb) ───
+    phoenixMoment(x, y) {
+        var scene = this.scene;
+        // Белая вспышка + хит-стоп для драмы
+        this.flash(0xffffff, 0.9, 420);
+        this.shake(0.012, 350);
+        this.hitStop(400);
+        // Расширяющееся кольцо "воскрешения"
+        var ring = scene.add.circle(x, y, 10, 0xffddaa, 0).setDepth(501);
+        ring.setStrokeStyle(4, 0xffee66, 1);
+        scene.tweens.add({ targets: ring, scale: 14, alpha: 0, duration: 700,
+            ease: 'Cubic.easeOut', onComplete: function(){ ring.destroy(); } });
+        // Перья феникса — восходящие частицы
+        for (var i = 0; i < 14; i++) {
+            var a = (Math.PI * 2 / 14) * i + Math.random() * 0.3;
+            var d = 30 + Math.random() * 50;
+            var p = scene.add.rectangle(x, y, 4, 4, i % 2 ? 0xffee66 : 0xff8844).setDepth(502);
+            (function(pt, ang, dist){
+                scene.tweens.add({ targets: pt,
+                    x: x + Math.cos(ang) * dist,
+                    y: y + Math.sin(ang) * dist - 40,
+                    alpha: 0, scale: 0.3, duration: 800 + Math.random() * 300,
+                    ease: 'Cubic.easeOut',
+                    onComplete: function(){ pt.destroy(); }
+                });
+            })(p, a, d);
+        }
+        // Баннер
+        var W = CONFIG.GAME_WIDTH;
+        var banner = scene.add.text(W/2, 120, '🔥 PHOENIX 🔥', {
+            fontSize: '22px', fontFamily: FONT, color: '#ffee66',
+            stroke: '#661100', strokeThickness: 4, fontStyle: 'bold'
+        }).setOrigin(0.5).setDepth(503).setScale(0.3);
+        scene.tweens.add({ targets: banner, scale: 1.2, duration: 250, ease: 'Back.easeOut' });
+        scene.tweens.add({ targets: banner, alpha: 0, y: 90, delay: 800, duration: 500,
+            onComplete: function(){ banner.destroy(); } });
+    }
+
+    // ─── HIT STOP (frame freeze для весомости) ───
+    hitStop(duration) {
+        if (this._hitStopActive) return;
+        this._hitStopActive = true;
+        var scene = this.scene;
+        var prev = scene.time.timeScale || 1;
+        scene.time.timeScale = 0.02;
+        if (scene.tweens) scene.tweens.timeScale = 0.02;
+        if (scene.physics && scene.physics.world) scene.physics.world.timeScale = 50;
+        var self = this;
+        // Real-time callback — use window.setTimeout so it ignores timeScale
+        window.setTimeout(function(){
+            scene.time.timeScale = prev;
+            if (scene.tweens) scene.tweens.timeScale = 1;
+            if (scene.physics && scene.physics.world) scene.physics.world.timeScale = 1;
+            self._hitStopActive = false;
+        }, duration || 40);
+    }
+
+    // ─── XP ORB SPAWN (визуал; логику магнита ведёт GameScene) ───
+    xpOrbBirth(x, y, color) {
+        var c = color || 0x44ddff;
+        var scene = this.scene;
+        // Всплеск при рождении
+        var flash = scene.add.circle(x, y, 6, 0xffffff, 0.8).setDepth(40);
+        scene.tweens.add({targets: flash, scale: 2.5, alpha: 0, duration: 180,
+            onComplete: function(){ flash.destroy(); }});
+    }
+
+    xpOrbPickup(x, y, color) {
+        var c = color || 0x44ddff;
+        var scene = this.scene;
+        var ring = scene.add.circle(x, y, 4, c, 0.7).setDepth(75);
+        scene.tweens.add({targets: ring, scale: 3, alpha: 0, duration: 220,
+            onComplete: function(){ ring.destroy(); }});
     }
 
     goldPopup(x, y, amount) {
@@ -192,6 +331,74 @@ class VFX {
         var W = CONFIG.GAME_WIDTH, H = CONFIG.GAME_HEIGHT;
         var dust = this.scene.add.rectangle(W+3,60+Math.random()*(H-140),1,1,0xd4a862,0.2).setDepth(1);
         this.scene.tweens.add({targets:dust,x:-3,y:dust.y+(Math.random()-0.5)*30,duration:10000,onComplete:function(){dust.destroy();}});
+    }
+
+    // ─── EVOLUTION CINEMATIC (freeze-frame + плашка + лучи) ───
+    evolutionCinematic(title, desc, color, bannerColor) {
+        var W = CONFIG.GAME_WIDTH, H = CONFIG.GAME_HEIGHT, cx = W/2, cy = H/2, scene = this.scene;
+        color = color || 0xaa66ff;
+        bannerColor = bannerColor || '#cc88ff';
+
+        // 1. Большая белая вспышка
+        this.flash(0xffffff, 0.85, 350);
+        this.shake(0.018, 400);
+        this.hitStop(500);
+
+        // 2. Затемнение фона
+        var overlay = scene.add.rectangle(cx, cy, W, H, 0x000000, 0.55).setDepth(400);
+        scene.tweens.add({targets: overlay, alpha: 0, duration: 2400, delay: 800,
+            onComplete: function(){ overlay.destroy(); }});
+
+        // 3. Радиальные лучи света из центра
+        var rays = [];
+        for (var i = 0; i < 12; i++) {
+            var ang = (Math.PI * 2 / 12) * i;
+            var ray = scene.add.rectangle(cx, cy, 4, 0, color, 0.8).setDepth(401);
+            ray.rotation = ang;
+            rays.push(ray);
+            (function(r, a) {
+                scene.tweens.add({
+                    targets: r,
+                    height: Math.max(W, H) * 1.5,
+                    alpha: 0,
+                    duration: 900,
+                    delay: 150,
+                    ease: 'Cubic.easeOut',
+                    onUpdate: function() {
+                        r.x = cx + Math.cos(a) * r.height/2;
+                        r.y = cy + Math.sin(a) * r.height/2;
+                    },
+                    onComplete: function(){ r.destroy(); }
+                });
+            })(ray, ang);
+        }
+
+        // 4. Центральная вспышка
+        var core = scene.add.circle(cx, cy, 8, 0xffffff, 1.0).setDepth(403);
+        scene.tweens.add({targets: core, scale: 20, alpha: 0, duration: 700, ease: 'Cubic.easeOut',
+            onComplete: function(){ core.destroy(); }});
+
+        // 5. Плашка с названием
+        var bar = scene.add.rectangle(cx, cy, W*0.95, 56, 0x0a0505, 0.92)
+            .setStrokeStyle(3, color, 1).setDepth(404).setScale(0, 1).setAlpha(0);
+        var titleT = scene.add.text(cx, cy - 10, title, {
+            fontSize: '22px', fontFamily: FONT, color: bannerColor,
+            stroke: '#000000', strokeThickness: 4, fontStyle: 'bold'
+        }).setOrigin(0.5).setDepth(405).setAlpha(0);
+        var descT = scene.add.text(cx, cy + 16, desc, {
+            fontSize: '9px', fontFamily: FONT, color: '#ffddaa',
+            stroke: '#1a0e0a', strokeThickness: 2
+        }).setOrigin(0.5).setDepth(405).setAlpha(0);
+        var evoLabel = scene.add.text(cx, cy - 32, '★ EVOLUTION ★', {
+            fontSize: '8px', fontFamily: FONT, color: '#ffff88',
+            stroke: '#000000', strokeThickness: 2
+        }).setOrigin(0.5).setDepth(405).setAlpha(0);
+
+        scene.tweens.add({targets: bar, scaleX: 1, alpha: 1, duration: 280, delay: 350, ease: 'Back.easeOut'});
+        scene.tweens.add({targets: [titleT, descT, evoLabel], alpha: 1, duration: 300, delay: 500});
+        scene.tweens.add({targets: [bar, titleT, descT, evoLabel],
+            alpha: 0, duration: 500, delay: 2400,
+            onComplete: function(){ bar.destroy(); titleT.destroy(); descT.destroy(); evoLabel.destroy(); }});
     }
 
     // ─── БАННЕР ВОЛНЫ ───

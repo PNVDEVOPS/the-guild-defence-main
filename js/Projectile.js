@@ -22,7 +22,8 @@ class Projectile {
         this.velocityX = Math.cos(this.angle) * this.speed;
         this.velocityY = Math.sin(this.angle) * this.speed;
 
-        this.isCrit = Math.random() * 100 < this.state.critChance;
+        var critChance = (this.state.critChance || 0) + (scene.lastStandActive ? 30 : 0);
+        this.isCrit = Math.random() * 100 < critChance;
         if (this.isCrit) this.damage *= 2;
 
         this.ammoType = this.state.ammoType;

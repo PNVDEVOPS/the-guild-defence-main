@@ -89,6 +89,9 @@ class GameScene extends Phaser.Scene {
         this.bountyKillGold = 0; this.deathNovaPercent = 0; this.cursedRoundsValue = 0;
         this.berserkerBonus = 0; this.berserkerStacks = 0;
         this.adrenalinePerk = false; this.voidPierce = false;
+        // Last Stand state (HP<20% → bufs; exits above 50%). Phoenix cooldown.
+        this.lastStandActive = false; this.lastStandCooldownEnd = 0;
+        this.phoenixCooldownEnd = 0;
         this.explosiveDeathValue = 0; this.toxicAuraDmg = 0;
         this.soulboundCharges = Math.round(talentEffects.soulShield || 0);
         // VS-style orbit/chaos perks
@@ -158,7 +161,7 @@ class GameScene extends Phaser.Scene {
             for (var wkC in this.weaponStates) this.weaponStates[wkC].ammoType = artifactEffects.startAmmo;
         }
 
-        this.lastFireTime = 0; this.enemies = []; this.projectiles = [];
+        this.lastFireTime = 0; this.enemies = []; this.projectiles = []; this.xpOrbs = [];
         this.pendingSpawnCount = 0;
         this.magicInProgress = false;
 
@@ -178,6 +181,8 @@ class GameScene extends Phaser.Scene {
             }
         }, loop: true });
         this.time.delayedCall(1000, function() { self.startWave(); });
+        // Начальное отображение хинта эволюции (если артефакт уже стартовый триггер)
+        this.time.delayedCall(500, function() { if (self._updateEvoHint) self._updateEvoHint(); });
     }
 
     calculateArtifactEffects(equipped) {
@@ -294,22 +299,68 @@ class GameScene extends Phaser.Scene {
         var x = CONFIG.CASTLE.x, y = CONFIG.CASTLE.y, size = CONFIG.CASTLE.size;
         // Invisible rectangle used for shake tween reference and HP bar positioning
         this.castle = this.add.rectangle(x, y, size, size*1.5, 0x000000, 0).setDepth(10);
+
+        // ==== Procedural tower (drawn via graphics) ====
+        var tower = this.add.graphics().setDepth(8);
+        var tw = size, th = size*1.6;
+        var tx = x - tw/2, ty = y - th*0.55;
+        // Base shadow
+        tower.fillStyle(0x000000, 0.35);
+        tower.fillEllipse(x, y + th*0.45, tw*0.9, 12);
+        // Main stone body
+        tower.fillStyle(0x6a6a6a, 1); tower.fillRect(tx, ty, tw, th);
+        // Darker stone side (right) for 3D feel
+        tower.fillStyle(0x4a4a4a, 1); tower.fillRect(tx + tw*0.82, ty, tw*0.18, th);
+        // Brick texture — horizontal lines
+        tower.lineStyle(1, 0x3a3a3a, 0.6);
+        for (var br = 0; br < 8; br++) {
+            var ly = ty + 10 + br * (th/8);
+            tower.lineBetween(tx, ly, tx + tw, ly);
+            // Offset vertical bricks
+            var vxOffset = (br % 2 === 0) ? tw*0.33 : tw*0.66;
+            tower.lineBetween(tx + vxOffset, ly, tx + vxOffset, ly + th/8);
+        }
+        // Battlements (crenellations) at top
+        var battleCount = 4, bw = tw / (battleCount*2 - 1);
+        tower.fillStyle(0x6a6a6a, 1);
+        for (var bi = 0; bi < battleCount; bi++) {
+            var bxp = tx + bi * bw * 2;
+            tower.fillRect(bxp, ty - 8, bw, 8);
+        }
+        // Highlighted top edge
+        tower.fillStyle(0x8a8a8a, 0.8); tower.fillRect(tx, ty, tw, 3);
+        // Arched window
+        var wnX = x, wnY = ty + th*0.35, wnW = tw*0.25, wnH = th*0.22;
+        tower.fillStyle(0x1a0e0a, 1);
+        tower.fillRect(wnX - wnW/2, wnY, wnW, wnH);
+        tower.fillCircle(wnX, wnY, wnW/2);
+        // Dim light in window
+        tower.fillStyle(0xffcc66, 0.4);
+        tower.fillRect(wnX - wnW/2 + 2, wnY + 3, wnW - 4, wnH - 6);
+        // Door at bottom
+        var drW = tw*0.28, drH = th*0.18;
+        tower.fillStyle(0x3a2a1a, 1);
+        tower.fillRect(x - drW/2, ty + th - drH, drW, drH);
+        tower.fillCircle(x, ty + th - drH, drW/2);
+        tower.fillStyle(0x2a1a0a, 1);
+        tower.fillRect(x - drW/2 + 3, ty + th - drH + 5, drW - 6, drH - 5);
+
         // Mage portraits spread along the wall (battlements area)
         this.magePortraits = [];
         var numMages = this.activeMages.length;
-        var wallTopY = y - size * 0.4 - 6;       // top of battlement
-        var wallLeft  = x - size/2 + 12;          // x=72
-        var wallRight = x + size/2 - 12;          // x=128
+        var wallTopY = ty - 4;                       // top of battlement
+        var wallLeft  = tx + tw*0.15;
+        var wallRight = tx + tw*0.85;
         var wallSpacing = numMages > 1 ? (wallRight - wallLeft) / (numMages - 1) : 0;
         for (var mpi = 0; mpi < numMages; mpi++) {
             var mgpCfg = CONFIG.MAGES && CONFIG.MAGES[this.activeMages[mpi]];
             if (!mgpCfg) continue;
             var mpX = numMages > 1 ? wallLeft + mpi * wallSpacing : x;
-            // Name label below emoji
             var mpt = this.add.text(mpX, wallTopY, mgpCfg.portrait || mgpCfg.icon, {fontSize:'20px'}).setOrigin(0.5, 1).setDepth(20);
             this.magePortraits.push(mpt);
         }
-        this.crossbowX = x + 50; this.crossbowY = y - 10;
+        // Weapon position: pointing right from the tower top
+        this.crossbowX = x + tw*0.25; this.crossbowY = ty + th*0.12;
         this.weaponSprite = null; this.weaponEmoji = null;
         var wtk = 'weapon_' + this.currentWeapon;
         if (this.textures.exists(wtk)) { this.weaponSprite = this.add.image(this.crossbowX, this.crossbowY, wtk).setDisplaySize(48,48).setOrigin(0.3,0.5).setDepth(50); }
@@ -333,7 +384,7 @@ class GameScene extends Phaser.Scene {
     createUI() {
         var W = CONFIG.GAME_WIDTH, H = CONFIG.GAME_HEIGHT;
 
-        this.drawPixelPanel(6, 4, W-12, 44, 90);
+        this.drawPixelPanel(6, 4, W-12, 44, 90, true);
         var ts = {fontSize:'8px', fontFamily:FONT, stroke:'#1a0e0a', strokeThickness:2};
         this.goldText = this.add.text(16, 14, 'Gold:'+this.gold, Object.assign({},ts,{color:'#f0c866'})).setDepth(91);
         this.gemsText = this.add.text(16, 30, 'Gems:'+this.gems, Object.assign({},ts,{color:'#66aaee'})).setDepth(91);
@@ -381,13 +432,17 @@ class GameScene extends Phaser.Scene {
         if (window.gameProgress && window.gameProgress.testerMode) { this.createSkipWaveButton(); }
     }
 
-    drawPixelPanel(x, y, w, h, depth) {
+    drawPixelPanel(x, y, w, h, depth, transparent) {
         var g = this.add.graphics().setDepth(depth);
-        g.fillStyle(0x2a1a0e, 0.88); g.fillRect(x, y, w, h);
-        g.lineStyle(2, 0x6a4a2a, 0.8); g.strokeRect(x, y, w, h);
-        g.lineStyle(1, 0x8a6a42, 0.3); g.strokeRect(x+2, y+2, w-4, h-4);
+        var fillAlpha  = transparent ? 0.35 : 0.88;
+        var borderAlpha= transparent ? 0.4  : 0.8;
+        var innerAlpha = transparent ? 0.15 : 0.3;
+        var cornerAlpha= transparent ? 0.3  : 0.6;
+        g.fillStyle(0x2a1a0e, fillAlpha); g.fillRect(x, y, w, h);
+        g.lineStyle(2, 0x6a4a2a, borderAlpha); g.strokeRect(x, y, w, h);
+        g.lineStyle(1, 0x8a6a42, innerAlpha); g.strokeRect(x+2, y+2, w-4, h-4);
         var cs = 4;
-        g.fillStyle(0x8a6a42, 0.6);
+        g.fillStyle(0x8a6a42, cornerAlpha);
         g.fillRect(x, y, cs, cs); g.fillRect(x+w-cs, y, cs, cs);
         g.fillRect(x, y+h-cs, cs, cs); g.fillRect(x+w-cs, y+h-cs, cs, cs);
         return g;
@@ -651,6 +706,7 @@ class GameScene extends Phaser.Scene {
     selectWeapon(wt) {
         if (this.unlockedWeapons.indexOf(wt)===-1) return;
         this.currentWeapon = wt; this.updateWeaponText(); this.updateWeaponButtons(); window.sfx.purchase();
+        if (this._updateEvoHint) this._updateEvoHint();
         var wtk = 'weapon_'+wt;
         if (this.textures.exists(wtk)) {
             if (this.weaponEmoji) { this.weaponEmoji.destroy(); this.weaponEmoji=null; }
@@ -722,6 +778,110 @@ class GameScene extends Phaser.Scene {
         this.tweens.add({targets:msg,y:65,alpha:0,delay:1300,duration:600,onComplete:function(){msg.destroy();}});
     }
 
+    // ==============================================
+    // XP ORBS — магнитный дроп опыта (VS-style)
+    // ==============================================
+    spawnXpOrb(x, y, value, tier) {
+        var cfg = CONFIG.XP_ORBS;
+        if (!cfg || !cfg.enabled) { this.gainXp(value); return; }
+        var color = (cfg.colors && cfg.colors[tier]) || cfg.colors.trash || 0x44ddff;
+        // Визуальный орб: ядро + внешнее кольцо
+        var sz = (tier === 'boss') ? 6 : (tier === 'elite' || tier === 'heavy') ? 5 : 3;
+        var core = this.add.circle(x, y, sz, color, 1).setDepth(45);
+        var halo = this.add.circle(x, y, sz + 2, color, 0.35).setDepth(44);
+        // Пульс halo
+        this.tweens.add({targets: halo, scale: 1.4, alpha: 0.15, duration: 600, yoyo: true, repeat: -1});
+        // Начальный "прыжок" в случайную сторону
+        var ang = Math.random() * Math.PI * 2;
+        var jumpDist = 18 + Math.random() * 16;
+        var jx = x + Math.cos(ang) * jumpDist;
+        var jy = y + Math.sin(ang) * jumpDist;
+        var orb = {
+            core: core, halo: halo,
+            x: x, y: y, vx: 0, vy: 0,
+            value: value || 1, tier: tier || 'trash', color: color,
+            bornAt: this.time.now, magnetized: false, collected: false,
+            _targetX: jx, _targetY: jy, _phase: 'jump', _phaseStart: this.time.now
+        };
+        this.xpOrbs.push(orb);
+        if (this.vfx) this.vfx.xpOrbBirth(x, y, color);
+    }
+
+    _updateXpOrbs(time, delta) {
+        if (!this.xpOrbs || this.xpOrbs.length === 0) return;
+        var cfg = CONFIG.XP_ORBS;
+        var dt = Math.min(delta, 50) / 1000;
+        // Цель — центр замка (верх башни)
+        var cx = CONFIG.CASTLE.x + 4;
+        var cy = CONFIG.CASTLE.y - 10;
+        // Радиус магнита (можно расширить перками позже)
+        var magnetR = cfg.magnetRadius * (this.magnetRadiusMult || 1);
+        var pickupR = cfg.pickupRadius;
+        var accel = cfg.accel, maxSpeed = cfg.maxSpeed;
+        var alive = [];
+        for (var i = 0; i < this.xpOrbs.length; i++) {
+            var o = this.xpOrbs[i];
+            if (!o || o.collected) continue;
+            // Фаза прыжка при рождении (300мс) — плавно дрейфует к случайной точке
+            if (o._phase === 'jump') {
+                var pt = (time - o._phaseStart) / 300;
+                if (pt >= 1) { o._phase = 'idle'; o.x = o._targetX; o.y = o._targetY; }
+                else {
+                    var ease = 1 - Math.pow(1 - pt, 3);
+                    o.x = o.x + (o._targetX - o.x) * ease * 0.15;
+                    o.y = o.y + (o._targetY - o.y) * ease * 0.15;
+                }
+            } else {
+                // В TD замок статичен — всегда тянем орбы к нему.
+                // magnetRadius только усиливает ускорение вблизи (эффект "последнего рывка").
+                var dx = cx - o.x, dy = cy - o.y;
+                var dist = Math.sqrt(dx*dx + dy*dy);
+                var nx = dx / (dist || 1), ny = dy / (dist || 1);
+                // Вдали — сильное устойчивое притяжение; вблизи — доп. ускорение (магнит-рывок)
+                var accelMult = (dist < magnetR) ? 1.8 : 1.0;
+                o.vx += nx * accel * accelMult * dt;
+                o.vy += ny * accel * accelMult * dt;
+                var sp = Math.sqrt(o.vx*o.vx + o.vy*o.vy);
+                if (sp > maxSpeed) { o.vx = o.vx/sp*maxSpeed; o.vy = o.vy/sp*maxSpeed; }
+                if (!o.magnetized && dist < magnetR) { o.magnetized = true; }
+                o.x += o.vx * dt;
+                o.y += o.vy * dt;
+                // Подбор
+                if (dist < pickupR) {
+                    o.collected = true;
+                    this.gainXp(o.value);
+                    if (this.vfx) this.vfx.xpOrbPickup(cx, cy, o.color);
+                    if (window.sfx && window.sfx.coinPickup) window.sfx.coinPickup();
+                    o.core.destroy(); o.halo.destroy();
+                    continue;
+                }
+                // Авто-сбор по таймауту
+                if (time - o.bornAt > cfg.lifetime) {
+                    o.collected = true;
+                    this.gainXp(o.value);
+                    o.core.destroy(); o.halo.destroy();
+                    continue;
+                }
+            }
+            o.core.x = o.x; o.core.y = o.y;
+            o.halo.x = o.x; o.halo.y = o.y;
+            alive.push(o);
+        }
+        this.xpOrbs = alive;
+    }
+
+    _tierOfEnemy(enemy) {
+        if (!enemy || !enemy.config) return 'trash';
+        if (enemy.config.isBoss) return 'boss';
+        if (enemy.config.tier) return enemy.config.tier;
+        // Фолбек по HP (если tier не задан в конфиге)
+        var hp = enemy.config.hp || 30;
+        if (enemy.config.isElite || hp >= 250) return 'heavy';
+        if (hp >= 120) return 'elite';
+        if (hp >= 60)  return 'medium';
+        return 'trash';
+    }
+
     // Visual gem drop
     spawnGemDrop(x, y, count) {
         var self = this;
@@ -768,11 +928,21 @@ class GameScene extends Phaser.Scene {
         window.sfx.castleHit();
         if (this.castleHp <= 0) {
             if (this.soulboundCharges > 0) {
-                // Soulbound: absorb lethal damage, restore to 1 HP
+                // Soulbound: absorb lethal damage
                 this.soulboundCharges--;
-                this.castleHp = 1; this.updateHpText();
+                var nowT = this.time.now;
+                var phoenixReady = nowT > (this.phoenixCooldownEnd || 0);
+                // Phoenix Moment: раз в 3 мин восстанавливает 10% HP с кинематиком
+                if (phoenixReady) {
+                    this.phoenixCooldownEnd = nowT + 180000;
+                    this.castleHp = Math.max(1, Math.floor(this.maxCastleHp * 0.10));
+                    if (this.vfx) this.vfx.phoenixMoment(CONFIG.CASTLE.x, CONFIG.CASTLE.y);
+                } else {
+                    this.castleHp = 1;
+                    if (this.vfx) this.vfx.flash(0xaa44ff, 0.5, 600);
+                }
+                this.updateHpText();
                 this.showMessage('⛓️ Оковы Душ! (' + this.soulboundCharges + ' ост.)', '#cc88ff');
-                if (this.vfx) this.vfx.flash(0xaa44ff, 0.5, 600);
             } else {
                 this.gameOver();
             }
@@ -817,13 +987,16 @@ class GameScene extends Phaser.Scene {
 
     shoot(tx, ty) {
         var st = this.weaponStates[this.currentWeapon], ct = this.time.now;
-        var effectiveRate = (this.adrenalinePerk && this.castleHp < this.maxCastleHp * 0.30)
-            ? Math.floor(st.fireRate / 2) : st.fireRate;
+        var rateDiv = 1;
+        if (this.adrenalinePerk && this.castleHp < this.maxCastleHp * 0.30) rateDiv *= 2;
+        if (this.lastStandActive) rateDiv *= 1.40;
+        var effectiveRate = Math.floor(st.fireRate / rateDiv);
         if (ct - this.lastFireTime < effectiveRate) return; this.lastFireTime = ct;
         var extraFromAmmo = (this.ammoEffects && this.ammoEffects.multi) ? this.ammoEffects.multi : 0;
         var maxExtra = this.getMaxProjectiles() - 1;
         var tp = 1 + extraFromAmmo, sa = 5;
-        var ba = Phaser.Math.Angle.Between(this.crossbowX,this.crossbowY,tx,ty), bd = st.damage*this.damageBuff;
+        var ba = Phaser.Math.Angle.Between(this.crossbowX,this.crossbowY,tx,ty);
+        var bd = st.damage * this.damageBuff * (this.lastStandActive ? 1.20 : 1);
         var weapon = CONFIG.WEAPONS[this.currentWeapon];
 
         // CANNON — chain shot (Книппель): two cannonballs connected by a chain
@@ -850,10 +1023,12 @@ class GameScene extends Phaser.Scene {
             var extraCrossbow = (this.currentWeapon === 'CROSSBOW' && this.crossbowBarrage) ? this.crossbowBarrage : 0;
             var totalExtra = Math.min(maxExtra, extraFromAmmo + extraBoomerang + extraCrossbow);
             var tp2 = 1 + totalExtra;
-            // Wider spread for crossbow barrage
-            var spreadAngle = (extraCrossbow > 0) ? 12 : sa;
+            // Total fan capped; step shrinks as projectile count grows (prevents 90°+ spreads)
+            var perStep = (extraCrossbow > 0) ? 7 : 4;
+            var maxFan  = (extraCrossbow > 0) ? 28 : 18;
+            var step = tp2 > 1 ? Math.min(perStep, maxFan / (tp2 - 1)) : 0;
             for (var i=0;i<tp2;i++) {
-                var a = ba; if(tp2>1) { var sr=Phaser.Math.DegToRad(spreadAngle), o=(i-(tp2-1)/2)*sr; a=ba+o; }
+                var a = ba; if(tp2>1) { var sr=Phaser.Math.DegToRad(step), o=(i-(tp2-1)/2)*sr; a=ba+o; }
                 this.projectiles.push(new Projectile(this, this.crossbowX,this.crossbowY, this.crossbowX+Math.cos(a)*800,this.crossbowY+Math.sin(a)*800, bd,st.speed,this.currentWeapon,st));
             }
         }
@@ -1008,6 +1183,8 @@ class GameScene extends Phaser.Scene {
         // Apply enemySlowAll perk
         if (this.enemySlowAllValue > 0) m.speed *= (1 - this.enemySlowAllValue);
         if (et==='BOSS'||et==='MEGA_BOSS'||et==='MEGA_GOLEM') { var c=CONFIG.WAVE_CONFIG; m.hp*=Math.pow(c.bossHpMultiplier,this.bossesKilled); m.damage*=Math.pow(c.bossDamageMultiplier,this.bossesKilled); }
+        // Spike-волна: усиление HP всей волны
+        if (this._currentSpikeMult && this._currentSpikeMult !== 1) m.hp *= this._currentSpikeMult;
         if (pos) {
             var cfg = CONFIG.ENEMIES[et], color = cfg ? cfg.color : 0x9900ff, size = cfg ? cfg.size : 48;
             this.showSpawnPortal(pos.x, pos.y, color, size, function() {
@@ -1096,49 +1273,118 @@ class GameScene extends Phaser.Scene {
         });
     }
 
+    // Возвращает {trash:[], medium:[], elite:[], heavy:[]} — разблокированные типы, сгруппированные по тиру
+    _getUnlockedByTier() {
+        var lc = this.levelConfig, w = this.currentWave;
+        var buckets = { trash: [], medium: [], elite: [], heavy: [] };
+        if (!lc.enemyUnlocks) return buckets;
+        var thresholds = Object.keys(lc.enemyUnlocks).map(Number).sort(function(a,b){return a-b;});
+        var unlocked = {};
+        for (var ti = 0; ti < thresholds.length; ti++) {
+            if (w < thresholds[ti]) break;
+            var types = lc.enemyUnlocks[thresholds[ti]];
+            for (var tj = 0; tj < types.length; tj++) unlocked[types[tj]] = true;
+        }
+        for (var type in unlocked) {
+            var cfg = CONFIG.ENEMIES[type];
+            if (!cfg) continue;
+            var tier = cfg.tier || 'medium';
+            if (!buckets[tier]) buckets[tier] = [];
+            var weight = (lc.enemyWeights && lc.enemyWeights[type]) || 1;
+            for (var wi = 0; wi < weight; wi++) buckets[tier].push(type);
+        }
+        return buckets;
+    }
+
+    // Взять случайного из тира (с фолбеком на соседний, если тир пуст)
+    _pickFromTier(buckets, tier) {
+        var fallbackOrder = {
+            trash:  ['trash', 'medium', 'elite', 'heavy'],
+            medium: ['medium', 'trash', 'elite', 'heavy'],
+            elite:  ['elite', 'medium', 'heavy', 'trash'],
+            heavy:  ['heavy', 'elite', 'medium', 'trash'],
+        };
+        var order = fallbackOrder[tier] || ['trash', 'medium', 'elite', 'heavy'];
+        for (var i = 0; i < order.length; i++) {
+            var b = buckets[order[i]];
+            if (b && b.length > 0) return b[Math.floor(Math.random() * b.length)];
+        }
+        return 'GOBLIN';
+    }
+
     generateWaveEnemies() {
         var c = CONFIG.WAVE_CONFIG, lc = this.levelConfig, w = this.currentWave;
         var absoluteWave = (this.currentLevel - 1) * 30 + w;
+
+        // Шанс элиты
         var ec = 0;
         if (absoluteWave >= c.eliteStartWave) {
             ec = Math.min(0.65, c.eliteChanceBase + (absoluteWave - c.eliteStartWave) * c.eliteChancePerWave);
         }
 
-        // Build progressive weighted pool based on enemyUnlocks
-        var pool = [];
-        if (lc.enemyUnlocks && lc.enemyWeights) {
-            var waveThresholds = Object.keys(lc.enemyUnlocks).map(Number).sort(function(a,b){return a-b;});
-            var unlocked = {};
-            for (var ti = 0; ti < waveThresholds.length; ti++) {
-                if (w >= waveThresholds[ti]) {
-                    var types = lc.enemyUnlocks[waveThresholds[ti]];
-                    for (var tj = 0; tj < types.length; tj++) unlocked[types[tj]] = true;
-                }
-            }
-            for (var type in unlocked) {
-                var weight = lc.enemyWeights[type] || 1;
-                for (var tw = 0; tw < weight; tw++) pool.push(type);
-            }
-        }
-        if (pool.length === 0) pool = ['GOBLIN'];
-
-        var e = [];
+        // Флаги спец-волн
         var isMegaBossWave = lc.megaBossInterval && w % lc.megaBossInterval === 0;
         var isBossWave = !isMegaBossWave && lc.bossInterval && w % lc.bossInterval === 0;
+        var isSpikeWave = !isMegaBossWave && !isBossWave && c.spikeWaveInterval && w % c.spikeWaveInterval === 0 && w > 0;
 
+        // Разблокированные тиры
+        var buckets = this._getUnlockedByTier();
+        var hasAny = (buckets.trash.length + buckets.medium.length + buckets.elite.length + buckets.heavy.length) > 0;
+        if (!hasAny) return ['GOBLIN'];
+
+        var e = [];
+        // Сбрасываем spike-мульт по умолчанию (защита от утечки с предыдущей волны)
+        this._currentSpikeMult = 1.0;
+
+        // ═══ Босс / Мегабосс ═══
         if (isMegaBossWave && lc.megaBossPool && lc.megaBossPool.length > 0) {
             e.push(lc.megaBossPool[Math.floor(Math.random() * lc.megaBossPool.length)]);
-            var n = Math.min(6, Math.max(2, Math.floor(w / 8)));
-            for (var i = 0; i < n; i++) e.push(pool[Math.floor(Math.random() * pool.length)]);
+            // Поддержка: trash-толпа
+            var n = Math.min(14, Math.max(6, Math.floor(w / 6)));
+            for (var i = 0; i < n; i++) e.push(this._pickFromTier(buckets, 'trash'));
         } else if (isBossWave && lc.bossPool && lc.bossPool.length > 0) {
             e.push(lc.bossPool[Math.floor(Math.random() * lc.bossPool.length)]);
-            var n = Math.min(8, Math.max(2, Math.floor(w / 4)));
-            for (var i = 0; i < n; i++) e.push(pool[Math.floor(Math.random() * pool.length)]);
+            var n = Math.min(18, Math.max(6, Math.floor(w / 3)));
+            // 75% trash + 25% medium
+            for (var i = 0; i < n; i++) {
+                e.push(this._pickFromTier(buckets, Math.random() < 0.75 ? 'trash' : 'medium'));
+            }
         } else {
-            var n = Math.min(40, c.baseEnemyCount + Math.floor(w * c.enemiesPerWave / 2));
-            for (var i = 0; i < n; i++) e.push(pool[Math.floor(Math.random() * pool.length)]);
+            // ═══ Обычная / Spike волна: тирная пирамида ═══
+            var totalN = Math.floor(c.baseEnemyCount * Math.pow(c.enemyGrowthRate, Math.max(0, w - 1)));
+            totalN = Math.min(c.maxEnemiesPerWave, Math.max(c.baseEnemyCount, totalN));
+            // Soft cap для ранних волн
+            if (w <= 2) totalN = Math.min(totalN, c.baseEnemyCount + 2);
+
+            var r = c.tierRatios || { trash: 0.7, medium: 0.2, elite: 0.08, heavy: 0.02 };
+            var trashN  = Math.round(totalN * r.trash);
+            var mediumN = Math.round(totalN * r.medium);
+            var eliteN  = Math.round(totalN * r.elite);
+            var heavyN  = Math.max(0, totalN - trashN - mediumN - eliteN);
+
+            // Spike: больше heavy + общий HP-мульт (применяется в spawnEnemy через currentSpikeMult)
+            if (isSpikeWave) {
+                heavyN += (c.spikeHeavyCount || 2);
+                // Компенсируем — убираем столько же trash
+                trashN = Math.max(2, trashN - (c.spikeHeavyCount || 2));
+                this._currentSpikeMult = c.spikeHpMult || 1.35;
+            }
+
+            for (var i = 0; i < trashN;  i++) e.push(this._pickFromTier(buckets, 'trash'));
+            for (var i = 0; i < mediumN; i++) e.push(this._pickFromTier(buckets, 'medium'));
+            for (var i = 0; i < eliteN;  i++) e.push(this._pickFromTier(buckets, 'elite'));
+            for (var i = 0; i < heavyN;  i++) e.push(this._pickFromTier(buckets, 'heavy'));
+
+            // Перемешаем (кроме первых 3 — пусть волна начинается с trash)
+            var tail = e.slice(3);
+            for (var si = tail.length - 1; si > 0; si--) {
+                var sj = Math.floor(Math.random() * (si + 1));
+                var tmp = tail[si]; tail[si] = tail[sj]; tail[sj] = tmp;
+            }
+            e = e.slice(0, 3).concat(tail);
         }
 
+        // Apply elite chance to non-boss enemies
         return e.map(function(t) {
             if (t === 'BOSS' || t === 'MEGA_BOSS' || t === 'MEGA_GOLEM') return t;
             if (ec > 0 && Math.random() < ec && CONFIG.ENEMIES[t + '_ELITE']) return t + '_ELITE';
@@ -1148,7 +1394,10 @@ class GameScene extends Phaser.Scene {
 
     getSpawnDelay() {
         var c = CONFIG.WAVE_CONFIG;
-        return Math.max(c.spawnDelayMin, c.spawnDelayBase - (this.currentWave * c.spawnDelayReduction));
+        // Экспоненциальное уменьшение (VS-style): spawnDelayBase * decay^wave
+        var decay = c.spawnDelayDecay || 0.93;
+        var d = c.spawnDelayBase * Math.pow(decay, Math.max(0, this.currentWave - 1));
+        return Math.max(c.spawnDelayMin, Math.floor(d));
     }
     getWaveMultiplier() {
         var c = CONFIG.WAVE_CONFIG;
@@ -1157,13 +1406,16 @@ class GameScene extends Phaser.Scene {
     }
 
     showWaveAnnouncement() {
-        var lc = this.levelConfig;
-        var isMegaBossWave = lc.megaBossInterval && this.currentWave % lc.megaBossInterval === 0;
-        var isBossWave = !isMegaBossWave && lc.bossInterval && this.currentWave % lc.bossInterval === 0;
+        var lc = this.levelConfig, wc = CONFIG.WAVE_CONFIG;
+        var w = this.currentWave;
+        var isMegaBossWave = lc.megaBossInterval && w % lc.megaBossInterval === 0;
+        var isBossWave = !isMegaBossWave && lc.bossInterval && w % lc.bossInterval === 0;
+        var isSpikeWave = !isMegaBossWave && !isBossWave && wc.spikeWaveInterval && w % wc.spikeWaveInterval === 0 && w > 0;
         var t, co, ib = false;
         if (isMegaBossWave) { t = '** МЕГА-БОСС **'; co = '#ff4444'; ib = true; window.sfx.bossAppear(); }
         else if (isBossWave) { t = '** BOSS WAVE **'; co = '#f0c866'; ib = true; window.sfx.bossAppear(); }
-        else { t = 'WAVE ' + this.currentWave; co = '#d4c4a4'; window.sfx.waveStart(); }
+        else if (isSpikeWave) { t = '⚠ ЭЛИТНАЯ ВОЛНА ' + w + ' ⚠'; co = '#ff8844'; ib = true; window.sfx.waveStart(); }
+        else { t = 'WAVE ' + w; co = '#d4c4a4'; window.sfx.waveStart(); }
         if (this.vfx) this.vfx.waveBanner(t, co, ib);
     }
 
@@ -1248,6 +1500,8 @@ class GameScene extends Phaser.Scene {
         // Deferred cleanup: remove dead objects after iteration to avoid splice-during-loop bugs
         this.enemies = this.enemies.filter(function(e) { return e && !e._removed; });
         this.projectiles = this.projectiles.filter(function(p) { return p && !p._removed; });
+        // XP orbs — магнитный дроп опыта
+        if (this.xpOrbs && this.xpOrbs.length > 0) this._updateXpOrbs(time, delta);
         // Chain shot pairs — draw chain and apply chain damage
         if (this.chainShotPairs && this.chainShotPairs.length > 0) { this.updateChainShots(); }
         // Toxic aura: passive damage to all enemies
@@ -1277,9 +1531,22 @@ class GameScene extends Phaser.Scene {
         if (this.activeMages && this.activeMages.length > 0 && this.enemies.length > 0) {
             this._updateMageAutoAttacks(time, delta);
         }
-        // Mana regen
+        // Last Stand trigger/exit (hysteresis: enter <20%, exit >50%, 30s cooldown after exit)
+        var hpPct = this.castleHp / this.maxCastleHp;
+        if (!this.lastStandActive && hpPct < 0.20 && time > (this.lastStandCooldownEnd || 0) && !this.isGameOver) {
+            this.lastStandActive = true;
+            if (this.vfx) this.vfx.showLastStandVignette();
+            this.showMessage('⚡ ПОСЛЕДНИЙ РУБЕЖ ⚡', '#ff3344');
+            if (window.sfx && window.sfx.ensure) window.sfx.ensure();
+        } else if (this.lastStandActive && hpPct > 0.50) {
+            this.lastStandActive = false;
+            this.lastStandCooldownEnd = time + 30000;
+            if (this.vfx) this.vfx.hideLastStandVignette();
+        }
+        // Mana regen (×2 during Last Stand)
         if (this.mana < this.maxMana) {
-            this.mana = Math.min(this.maxMana, this.mana + this.manaRegenRate * delta / 1000);
+            var regenMult = this.lastStandActive ? 2 : 1;
+            this.mana = Math.min(this.maxMana, this.mana + this.manaRegenRate * regenMult * delta / 1000);
             this.updateManaBar();
         }
         // Mage button overlays: cooldown OR not enough mana
@@ -1649,6 +1916,7 @@ class GameScene extends Phaser.Scene {
                 break;
             case 'splashRadius':
                 if (this.weaponStates.CANNON) this.weaponStates.CANNON.splashRadius = Math.floor(this.weaponStates.CANNON.splashRadius * (1 + val));
+                this._cannonSplashStacks = (this._cannonSplashStacks || 0) + 1;
                 break;
             case 'projRange':
                 for (wk in this.weaponStates) this.weaponStates[wk].maxRange = Math.floor((this.weaponStates[wk].maxRange || 400) * (1 + val));
@@ -1689,6 +1957,7 @@ class GameScene extends Phaser.Scene {
                 break;
             case 'cannonPush':
                 if (this.weaponStates.CANNON) this.weaponStates.CANNON.pushback = (this.weaponStates.CANNON.pushback || 0) + val;
+                this._cannonPushStacks = (this._cannonPushStacks || 0) + 1;
                 break;
             case 'laserSpeed':
                 if (this.weaponStates.LASER) this.weaponStates.LASER.speed = Math.floor(this.weaponStates.LASER.speed * (1 + val));
@@ -1766,7 +2035,185 @@ class GameScene extends Phaser.Scene {
         }
         this.showMessage('✨ ' + perk.name + '!', '#cc88ee');
         window.sfx.purchase();
+        // После каждого перка — проверка эволюций
+        this._checkEvolutions();
     }
+
+    // ═══════════ EVOLUTIONS ═══════════
+    // Возвращает значение тракера по имени (для requires.stat)
+    _getEvoStat(name) {
+        switch (name) {
+            case 'multishot':
+                return (this.ammoEffects && this.ammoEffects.multi || 0) + (this.crossbowBarrage || 0);
+            case 'ammoFire':
+                return (this.ammoEffects && this.ammoEffects.fire) || 0;
+            case 'ammoElectric':
+                return (this.ammoEffects && this.ammoEffects.electric) || 0;
+            case 'ammoIce':
+                return (this.ammoEffects && this.ammoEffects.ice) || 0;
+            case 'electricChain':
+                return this.extraElectricChain || 0;
+            case 'cannonUpgrades':
+                // Сумма: стаки splashRadius + cannonPush
+                return (this._cannonSplashStacks || 0) + (this._cannonPushStacks || 0);
+            case 'pierceAll':
+                // Приблизительно — по среднему bounces у оружий
+                var t = 0, n = 0;
+                for (var wk in this.weaponStates) { t += this.weaponStates[wk].bounces || 0; n++; }
+                return n ? Math.floor(t/n) : 0;
+            default:
+                return 0;
+        }
+    }
+
+    _hasArtifact(artKey) {
+        var prog = window.gameProgress || {};
+        var eq = prog.equippedArtifacts || [];
+        return eq.indexOf(artKey) !== -1;
+    }
+
+    _checkEvolutions() {
+        var evos = CONFIG.EVOLUTIONS;
+        if (!evos) return;
+        if (!this.evolutionsUnlocked) this.evolutionsUnlocked = {};
+        for (var key in evos) {
+            if (this.evolutionsUnlocked[key]) continue;
+            var evo = evos[key];
+            if (this._evoMeetsRequirements(evo)) {
+                this.evolutionsUnlocked[key] = true;
+                var withBonus = evo.artifactBonus && this._hasArtifact(evo.artifactBonus);
+                this._triggerEvolution(evo, withBonus);
+            }
+        }
+        this._updateEvoHint();
+    }
+
+    // Показывает в углу прогресс к ближайшей эволюции для текущего оружия
+    _updateEvoHint() {
+        var evos = CONFIG.EVOLUTIONS;
+        if (!evos) return;
+        // Удаляем старый хинт
+        if (this._evoHintText) { this._evoHintText.destroy(); this._evoHintText = null; }
+        if (this._evoHintBg)   { this._evoHintBg.destroy();   this._evoHintBg   = null; }
+
+        // Ищем эволюцию: требуется текущее оружие, не разблокирована, хотя бы 1 требование выполнено
+        var best = null, bestProgress = 0;
+        for (var key in evos) {
+            if (this.evolutionsUnlocked && this.evolutionsUnlocked[key]) continue;
+            var evo = evos[key];
+            var reqs = evo.requires || [];
+            var wantsWeapon = null;
+            for (var i = 0; i < reqs.length; i++) if (reqs[i].weapon) { wantsWeapon = reqs[i].weapon; break; }
+            if (wantsWeapon && this.currentWeapon !== wantsWeapon) continue;
+            // Считаем прогресс по stat-требованиям
+            var done = 0, total = 0, detail = '';
+            for (var j = 0; j < reqs.length; j++) {
+                var r = reqs[j];
+                if (r.stat) {
+                    total++;
+                    var cur = this._getEvoStat(r.stat);
+                    var need = r.min || 1;
+                    if (cur >= need) done++;
+                    detail += ' ' + cur + '/' + need;
+                }
+            }
+            if (total === 0) continue;
+            var prog = done / total;
+            // Артефакт, если есть — ещё индикатор
+            var hasArt = evo.artifactBonus && this._hasArtifact(evo.artifactBonus);
+            if (prog >= bestProgress) { best = { evo: evo, detail: detail, done: done, total: total, hasArt: hasArt }; bestProgress = prog; }
+        }
+        if (!best || bestProgress === 0) return;
+
+        // Рендерим компактную плашку слева от XP-бара
+        var W = CONFIG.GAME_WIDTH, y = CONFIG.GAME_HEIGHT - 72;
+        var label = '⚡ ' + (best.evo.name || 'EVO') + ' ' + best.done + '/' + best.total + (best.hasArt ? ' ★' : '');
+        this._evoHintBg = this.add.rectangle(W - 6, y, 120, 14, 0x1a0e0a, 0.75).setOrigin(1, 0.5).setDepth(95).setStrokeStyle(1, best.evo.color || 0xaa66ff, 0.8);
+        this._evoHintText = this.add.text(W - 10, y, label, { fontSize: '8px', fontFamily: FONT, color: best.evo.bannerColor || '#cc88ff', stroke: '#000', strokeThickness: 1 }).setOrigin(1, 0.5).setDepth(96);
+    }
+
+    _evoMeetsRequirements(evo) {
+        var reqs = evo.requires || [];
+        for (var i = 0; i < reqs.length; i++) {
+            var r = reqs[i];
+            if (r.weapon && this.currentWeapon !== r.weapon) return false;
+            if (r.stat && this._getEvoStat(r.stat) < (r.min || 1)) return false;
+            if (r.artifact && !this._hasArtifact(r.artifact)) return false;
+        }
+        return true;
+    }
+
+    _triggerEvolution(evo, withArtifactBonus) {
+        // Кинематик
+        if (this.vfx && this.vfx.evolutionCinematic) {
+            this.vfx.evolutionCinematic(evo.title, evo.desc, evo.color, evo.bannerColor);
+        }
+        // Звук
+        if (window.sfx) {
+            if (window.sfx.bossAppear) window.sfx.bossAppear();
+            if (window.sfx.purchase) setTimeout(function(){ window.sfx.purchase(); }, 300);
+        }
+        // Применение эффектов
+        this._applyEvolutionEffect(evo.apply, evo);
+        if (withArtifactBonus && evo.applyArtifactBonus) {
+            var self = this;
+            this.time.delayedCall(600, function() {
+                self._applyEvolutionEffect(evo.applyArtifactBonus, evo);
+                self.showMessage('★ Артефакт ' + evo.artifactBonus + ' усиливает эволюцию!', '#ffcc44');
+            });
+        }
+        // Сохраняем для статистики
+        this.evolutionsTriggered = (this.evolutionsTriggered || 0) + 1;
+    }
+
+    _applyEvolutionEffect(eff, evo) {
+        if (!eff) return;
+        var wk = (evo.requires && evo.requires[0] && evo.requires[0].weapon) || this.currentWeapon;
+        var ws = this.weaponStates && this.weaponStates[wk];
+
+        // Урон оружия
+        if (eff.damageMult && ws) {
+            ws.damage = Math.max(ws.damage + 1, Math.floor(ws.damage * eff.damageMult));
+        }
+        // Крит
+        if (eff.critChance && ws) {
+            ws.critChance = (ws.critChance || 0) + eff.critChance;
+        }
+        // Цвет снарядов
+        if (eff.projectileColor && ws) {
+            ws.projectileColor = eff.projectileColor;
+        }
+        // Сплэш (для пушки)
+        if (eff.splashRadiusMult && this.weaponStates.CANNON) {
+            this.weaponStates.CANNON.splashRadius = Math.floor(this.weaponStates.CANNON.splashRadius * eff.splashRadiusMult);
+        }
+        // Рикошеты
+        if (eff.bouncesBonus && ws) {
+            ws.bounces = (ws.bounces || 0) + eff.bouncesBonus;
+        }
+        // Бесконечный pierce (флаг на оружие + глобал)
+        if (eff.infinitePierce) {
+            if (ws) ws.infinitePierce = true;
+            this.voidPierce = true;
+        }
+        // Доп. снаряды (пронумерованный барраж)
+        if (eff.extraProjectiles) {
+            if (wk === 'CROSSBOW') this.crossbowBarrage = (this.crossbowBarrage || 0) + eff.extraProjectiles;
+            else this.ammoEffects.multi = (this.ammoEffects.multi || 0) + eff.extraProjectiles;
+        }
+        // Электро — цепь
+        if (eff.extraChainTargets) {
+            this.extraElectricChain = (this.extraElectricChain || 0) + eff.extraChainTargets;
+        }
+        if (eff.chainDamageMult) {
+            this.chainDamageEvoMult = (this.chainDamageEvoMult || 1) * eff.chainDamageMult;
+        }
+        // Горение при попадании (для метеора)
+        if (eff.burnOnHit) {
+            this.ammoEffects.fire = Math.max(this.ammoEffects.fire || 0, 3);
+        }
+    }
+    // ═══════════ / EVOLUTIONS ═══════════
 
     // ==============================================
     // EVENT SYSTEM
